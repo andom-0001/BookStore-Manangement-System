@@ -1,12 +1,45 @@
 import { useEffect, useState } from "react";
 
+import {
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from "recharts";
+
 import api from "../services/api";
+
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+
 
 function Admin() {
   const { user } = useAuth();
   const { showToast } = useToast();
+
+  const [books, setBooks] = useState([]);
+  const [orders, setOrders] = useState([]);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [editingBook, setEditingBook] =
+    useState(null);
+
+  const [importQuery, setImportQuery] =
+    useState("fiction");
+
+  const [importLimit, setImportLimit] =
+    useState(10);
+
+  const [importing, setImporting] =
+    useState(false);
 
   const emptyForm = {
     title: "",
@@ -19,28 +52,13 @@ function Admin() {
     imageUrl: ""
   };
 
-  const [books, setBooks] = useState([]);
-  const [orders, setOrders] = useState([]);
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [importing, setImporting] = useState(false);
-
-  const [editingBook, setEditingBook] =
-    useState(null);
-
   const [form, setForm] =
     useState(emptyForm);
 
-  const [importQuery, setImportQuery] =
-    useState("fiction");
 
-  const [importLimit, setImportLimit] =
-    useState(10);
-
-  // -----------------------------
-  // Load dashboard data
-  // -----------------------------
+  /* =========================
+     Load Dashboard Data
+  ========================= */
 
   const loadData = async () => {
     try {
@@ -63,15 +81,19 @@ function Admin() {
       );
 
     } catch (error) {
+      console.error(error);
+
       showToast(
         error.response?.data?.message ||
-          "Unable to load dashboard",
+        "Unable to load dashboard",
         "error"
       );
+
     } finally {
       setLoading(false);
     }
   };
+
 
   useEffect(() => {
     if (user?.role === "admin") {
@@ -79,43 +101,27 @@ function Admin() {
     }
   }, [user]);
 
-  // -----------------------------
-  // Form handling
-  // -----------------------------
+
+  /* =========================
+     Book Form
+  ========================= */
 
   const handleChange = (e) => {
-    const {
-      name,
-      value
-    } = e.target;
-
-    setForm((current) => ({
-      ...current,
-      [name]: value
-    }));
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value
+    });
   };
 
-  // -----------------------------
-  // Add / Update book
-  // -----------------------------
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
-      setSaving(true);
-
       const bookData = {
-        title: form.title.trim(),
-        author: form.author.trim(),
+        ...form,
         price: Number(form.price),
-        genre: form.genre.trim(),
-        stock: Number(form.stock),
-        isbn: form.isbn.trim(),
-        description:
-          form.description.trim(),
-        imageUrl:
-          form.imageUrl.trim()
+        stock: Number(form.stock)
       };
 
       if (editingBook) {
@@ -128,6 +134,7 @@ function Admin() {
           "Book updated successfully",
           "success"
         );
+
       } else {
         await api.post(
           "/books",
@@ -148,17 +155,12 @@ function Admin() {
     } catch (error) {
       showToast(
         error.response?.data?.message ||
-          "Unable to save book",
+        "Unable to save book",
         "error"
       );
-    } finally {
-      setSaving(false);
     }
   };
 
-  // -----------------------------
-  // Edit book
-  // -----------------------------
 
   const editBook = (book) => {
     setEditingBook(book);
@@ -166,14 +168,12 @@ function Admin() {
     setForm({
       title: book.title || "",
       author: book.author || "",
-      price: book.price ?? "",
+      price: book.price || "",
       genre: book.genre || "",
-      stock: book.stock ?? "",
+      stock: book.stock || "",
       isbn: book.isbn || "",
-      description:
-        book.description || "",
-      imageUrl:
-        book.imageUrl || ""
+      description: book.description || "",
+      imageUrl: book.imageUrl || ""
     });
 
     window.scrollTo({
@@ -182,18 +182,12 @@ function Admin() {
     });
   };
 
-  // -----------------------------
-  // Cancel editing
-  // -----------------------------
 
   const cancelEdit = () => {
     setEditingBook(null);
     setForm(emptyForm);
   };
 
-  // -----------------------------
-  // Delete book
-  // -----------------------------
 
   const deleteBook = async (id) => {
     const confirmed =
@@ -220,15 +214,16 @@ function Admin() {
     } catch (error) {
       showToast(
         error.response?.data?.message ||
-          "Unable to delete book",
+        "Unable to delete book",
         "error"
       );
     }
   };
 
-  // -----------------------------
-  // Import books
-  // -----------------------------
+
+  /* =========================
+     Import Books
+  ========================= */
 
   const handleImport = async () => {
     if (!importQuery.trim()) {
@@ -246,13 +241,13 @@ function Admin() {
       const response = await api.post(
         "/import/books",
         {
-          query: importQuery.trim(),
+          query: importQuery,
           limit: Number(importLimit)
         }
       );
 
       showToast(
-        `${response.data.imported} books imported successfully`,
+        `${response.data.imported} books imported`,
         "success"
       );
 
@@ -261,17 +256,19 @@ function Admin() {
     } catch (error) {
       showToast(
         error.response?.data?.message ||
-          "Book import failed",
+        "Book import failed",
         "error"
       );
+
     } finally {
       setImporting(false);
     }
   };
 
-  // -----------------------------
-  // Update order status
-  // -----------------------------
+
+  /* =========================
+     Order Management
+  ========================= */
 
   const updateOrderStatus = async (
     id,
@@ -293,15 +290,71 @@ function Admin() {
     } catch (error) {
       showToast(
         error.response?.data?.message ||
-          "Unable to update order",
+        "Unable to update order",
         "error"
       );
     }
   };
 
-  // -----------------------------
-  // Access control
-  // -----------------------------
+
+  /* =========================
+     Chart Data
+  ========================= */
+
+  const orderStatusData = [
+    {
+      name: "Pending",
+      value: orders.filter(
+        (order) =>
+          order.status === "pending"
+      ).length
+    },
+    {
+      name: "Processing",
+      value: orders.filter(
+        (order) =>
+          order.status === "processing"
+      ).length
+    },
+    {
+      name: "Shipped",
+      value: orders.filter(
+        (order) =>
+          order.status === "shipped"
+      ).length
+    },
+    {
+      name: "Delivered",
+      value: orders.filter(
+        (order) =>
+          order.status === "delivered"
+      ).length
+    },
+    {
+      name: "Cancelled",
+      value: orders.filter(
+        (order) =>
+          order.status === "cancelled"
+      ).length
+    }
+  ];
+
+
+  const inventoryData = books
+    .slice(0, 10)
+    .map((book) => ({
+      name:
+        book.title?.length > 15
+          ? `${book.title.slice(0, 15)}...`
+          : book.title,
+
+      stock: Number(book.stock) || 0
+    }));
+
+
+  /* =========================
+     Access Control
+  ========================= */
 
   if (
     !user ||
@@ -309,18 +362,21 @@ function Admin() {
   ) {
     return (
       <main className="container">
+
         <h1>Access Denied</h1>
 
         <p>
           Admin access is required.
         </p>
+
       </main>
     );
   }
 
-  // -----------------------------
-  // Loading
-  // -----------------------------
+
+  /* =========================
+     Loading
+  ========================= */
 
   if (loading) {
     return (
@@ -330,30 +386,10 @@ function Admin() {
     );
   }
 
-  // -----------------------------
-  // Statistics
-  // -----------------------------
 
-  const pendingOrders =
-    orders.filter(
-      (order) =>
-        order.status === "pending"
-    ).length;
-
-  const processingOrders =
-    orders.filter(
-      (order) =>
-        order.status === "processing"
-    ).length;
-
-  const lowStockBooks =
-    books.filter(
-      (book) => book.stock <= 5
-    ).length;
-
-  // -----------------------------
-  // Render
-  // -----------------------------
+  /* =========================
+     Dashboard
+  ========================= */
 
   return (
     <main className="container admin-page">
@@ -361,23 +397,25 @@ function Admin() {
       {/* Header */}
 
       <div className="admin-header">
-        <div>
-          <h1>
-            Admin Dashboard
-          </h1>
 
-          <p>
-            Manage books, inventory
-            and customer orders.
-          </p>
-        </div>
+        <h1>
+          Admin Dashboard
+        </h1>
+
+        <p>
+          Manage books, inventory
+          and customer orders.
+        </p>
+
       </div>
+
 
       {/* Statistics */}
 
       <section className="stats-grid">
 
         <div className="stat-card">
+
           <span>
             Total Books
           </span>
@@ -385,9 +423,12 @@ function Admin() {
           <strong>
             {books.length}
           </strong>
+
         </div>
 
+
         <div className="stat-card">
+
           <span>
             Total Orders
           </span>
@@ -395,46 +436,187 @@ function Admin() {
           <strong>
             {orders.length}
           </strong>
+
         </div>
 
+
         <div className="stat-card">
+
           <span>
             Pending Orders
           </span>
 
           <strong>
-            {pendingOrders}
+            {
+              orders.filter(
+                (order) =>
+                  order.status ===
+                  "pending"
+              ).length
+            }
           </strong>
-        </div>
 
-        <div className="stat-card">
-          <span>
-            Processing Orders
-          </span>
-
-          <strong>
-            {processingOrders}
-          </strong>
-        </div>
-
-        <div className="stat-card">
-          <span>
-            Low Stock Books
-          </span>
-
-          <strong>
-            {lowStockBooks}
-          </strong>
         </div>
 
       </section>
+
+
+      {/* Charts */}
+
+      <section className="charts-grid">
+
+        {/* Inventory */}
+
+        <div className="chart-card">
+
+          <div className="chart-header">
+
+            <h2>
+              Inventory Overview
+            </h2>
+
+            <p>
+              Current stock for your
+              books.
+            </p>
+
+          </div>
+
+
+          {inventoryData.length === 0 ? (
+
+            <div className="empty-cart">
+              No books available.
+            </div>
+
+          ) : (
+
+            <div className="chart-container">
+
+              <ResponsiveContainer
+                width="100%"
+                height={320}
+              >
+
+                <BarChart
+                  data={inventoryData}
+                  margin={{
+                    top: 10,
+                    right: 10,
+                    left: 0,
+                    bottom: 55
+                  }}
+                >
+
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                  />
+
+                  <XAxis
+                    dataKey="name"
+                    angle={-35}
+                    textAnchor="end"
+                    interval={0}
+                    tick={{
+                      fontSize: 11
+                    }}
+                  />
+
+                  <YAxis />
+
+                  <Tooltip />
+
+                  <Bar
+                    dataKey="stock"
+                    name="Stock"
+                    radius={[
+                      6,
+                      6,
+                      0,
+                      0
+                    ]}
+                  />
+
+                </BarChart>
+
+              </ResponsiveContainer>
+
+            </div>
+
+          )}
+
+        </div>
+
+
+        {/* Order Status */}
+
+        <div className="chart-card">
+
+          <div className="chart-header">
+
+            <h2>
+              Order Status
+            </h2>
+
+            <p>
+              Current order distribution.
+            </p>
+
+          </div>
+
+
+          {orders.length === 0 ? (
+
+            <div className="empty-cart">
+              No orders available.
+            </div>
+
+          ) : (
+
+            <div className="chart-container">
+
+              <ResponsiveContainer
+                width="100%"
+                height={320}
+              >
+
+                <PieChart>
+
+                  <Pie
+                    data={orderStatusData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="45%"
+                    outerRadius={95}
+                    label
+                  />
+
+                  <Tooltip />
+
+                  <Legend />
+
+                </PieChart>
+
+              </ResponsiveContainer>
+
+            </div>
+
+          )}
+
+        </div>
+
+      </section>
+
 
       {/* Import Books */}
 
       <section className="admin-section">
 
         <div className="section-header">
+
           <div>
+
             <h2>
               Import Books
             </h2>
@@ -443,8 +625,11 @@ function Admin() {
               Automatically import books
               from Open Library.
             </p>
+
           </div>
+
         </div>
+
 
         <div className="import-form">
 
@@ -459,6 +644,7 @@ function Admin() {
             placeholder="Search books..."
           />
 
+
           <input
             type="number"
             min="1"
@@ -471,8 +657,8 @@ function Admin() {
             }
           />
 
+
           <button
-            type="button"
             onClick={handleImport}
             disabled={importing}
           >
@@ -485,37 +671,33 @@ function Admin() {
 
       </section>
 
-      {/* Add / Edit Book */}
+
+      {/* Add/Edit Book */}
 
       <section className="admin-section">
 
         <div className="section-header">
 
-          <div>
-            <h2>
-              {editingBook
-                ? "Edit Book"
-                : "Add Book"}
-            </h2>
+          <h2>
+            {editingBook
+              ? "Edit Book"
+              : "Add Book"}
+          </h2>
 
-            <p>
-              {editingBook
-                ? "Update the selected book."
-                : "Add a new book manually."}
-            </p>
-          </div>
 
           {editingBook && (
+
             <button
-              type="button"
               onClick={cancelEdit}
               className="secondary-btn"
             >
-              Cancel Edit
+              Cancel
             </button>
+
           )}
 
         </div>
+
 
         <form
           className="book-form"
@@ -530,6 +712,7 @@ function Admin() {
             required
           />
 
+
           <input
             name="author"
             placeholder="Author"
@@ -538,16 +721,17 @@ function Admin() {
             required
           />
 
+
           <input
             name="price"
             type="number"
-            min="0"
-            step="0.01"
             placeholder="Price"
             value={form.price}
             onChange={handleChange}
+            min="0"
             required
           />
+
 
           <input
             name="genre"
@@ -557,15 +741,17 @@ function Admin() {
             required
           />
 
+
           <input
             name="stock"
             type="number"
-            min="0"
             placeholder="Stock"
             value={form.stock}
             onChange={handleChange}
+            min="0"
             required
           />
+
 
           <input
             name="isbn"
@@ -575,307 +761,282 @@ function Admin() {
             required
           />
 
+
           <input
             name="imageUrl"
-            type="url"
             placeholder="Image URL"
             value={form.imageUrl}
             onChange={handleChange}
           />
 
+
           <textarea
             name="description"
-            placeholder="Book Description"
+            placeholder="Description"
             value={form.description}
             onChange={handleChange}
             required
           />
 
-          <button
-            type="submit"
-            disabled={saving}
-          >
-            {saving
-              ? "Saving..."
-              : editingBook
+
+          <button type="submit">
+
+            {editingBook
               ? "Update Book"
               : "Add Book"}
+
           </button>
 
         </form>
 
       </section>
 
-      {/* Books */}
+
+      {/* Manage Books */}
 
       <section className="admin-section">
 
         <div className="section-header">
-          <div>
-            <h2>
-              Manage Books
-            </h2>
 
-            <p>
-              {books.length} books
-              in your store.
-            </p>
-          </div>
+          <h2>
+            Manage Books
+          </h2>
+
         </div>
 
-        {books.length === 0 ? (
-          <p>
-            No books available.
-          </p>
-        ) : (
-          <div className="admin-table-wrapper">
 
-            <table className="admin-table">
+        <div className="admin-table-wrapper">
 
-              <thead>
+          <table className="admin-table">
+
+            <thead>
+
+              <tr>
+                <th>Book</th>
+                <th>Author</th>
+                <th>Genre</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+
+            </thead>
+
+
+            <tbody>
+
+              {books.length === 0 ? (
+
                 <tr>
-                  <th>
-                    Book
-                  </th>
 
-                  <th>
-                    Author
-                  </th>
+                  <td
+                    colSpan="6"
+                    style={{
+                      textAlign: "center"
+                    }}
+                  >
+                    No books found.
+                  </td>
 
-                  <th>
-                    Genre
-                  </th>
-
-                  <th>
-                    Price
-                  </th>
-
-                  <th>
-                    Stock
-                  </th>
-
-                  <th>
-                    Actions
-                  </th>
                 </tr>
-              </thead>
 
-              <tbody>
+              ) : (
 
-                {books.map(
-                  (book) => (
-                    <tr
-                      key={book._id}
-                    >
+                books.map((book) => (
 
-                      <td>
-                        <strong>
-                          {book.title}
-                        </strong>
-                      </td>
+                  <tr key={book._id}>
 
-                      <td>
-                        {book.author}
-                      </td>
+                    <td>
+                      {book.title}
+                    </td>
 
-                      <td>
-                        {book.genre}
-                      </td>
+                    <td>
+                      {book.author}
+                    </td>
 
-                      <td>
-                        ₹{book.price}
-                      </td>
+                    <td>
+                      {book.genre}
+                    </td>
 
-                      <td>
-                        <span
-                          className={
-                            book.stock <= 5
-                              ? "low-stock"
-                              : ""
+                    <td>
+                      ₹{book.price}
+                    </td>
+
+                    <td>
+                      {book.stock}
+                    </td>
+
+                    <td>
+
+                      <div className="table-actions">
+
+                        <button
+                          onClick={() =>
+                            editBook(book)
                           }
+                          className="edit-btn"
                         >
-                          {book.stock}
-                        </span>
-                      </td>
+                          Edit
+                        </button>
 
-                      <td>
 
-                        <div className="table-actions">
+                        <button
+                          onClick={() =>
+                            deleteBook(
+                              book._id
+                            )
+                          }
+                          className="delete-btn"
+                        >
+                          Delete
+                        </button>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              editBook(book)
-                            }
-                            className="edit-btn"
-                          >
-                            Edit
-                          </button>
+                      </div>
 
-                          <button
-                            type="button"
-                            onClick={() =>
-                              deleteBook(
-                                book._id
-                              )
-                            }
-                            className="delete-btn"
-                          >
-                            Delete
-                          </button>
+                    </td>
 
-                        </div>
+                  </tr>
 
-                      </td>
+                ))
 
-                    </tr>
-                  )
-                )}
+              )}
 
-              </tbody>
+            </tbody>
 
-            </table>
+          </table>
 
-          </div>
-        )}
+        </div>
 
       </section>
 
-      {/* Orders */}
+
+      {/* Manage Orders */}
 
       <section className="admin-section">
 
         <div className="section-header">
 
-          <div>
-            <h2>
-              Manage Orders
-            </h2>
-
-            <p>
-              View and update customer
-              orders.
-            </p>
-          </div>
+          <h2>
+            Manage Orders
+          </h2>
 
         </div>
 
-        {orders.length === 0 ? (
-          <p>
-            No orders available.
-          </p>
-        ) : (
-          <div className="admin-table-wrapper">
 
-            <table className="admin-table">
+        <div className="admin-table-wrapper">
 
-              <thead>
+          <table className="admin-table">
+
+            <thead>
+
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+
+            </thead>
+
+
+            <tbody>
+
+              {orders.length === 0 ? (
+
                 <tr>
 
-                  <th>
-                    Order
-                  </th>
-
-                  <th>
-                    Customer
-                  </th>
-
-                  <th>
-                    Total
-                  </th>
-
-                  <th>
-                    Status
-                  </th>
-
-                  <th>
-                    Date
-                  </th>
+                  <td
+                    colSpan="5"
+                    style={{
+                      textAlign: "center"
+                    }}
+                  >
+                    No orders found.
+                  </td>
 
                 </tr>
-              </thead>
 
-              <tbody>
+              ) : (
 
-                {orders.map(
-                  (order) => (
-                    <tr
-                      key={order._id}
-                    >
+                orders.map((order) => (
 
-                      <td>
-                        #
-                        {order._id.slice(
-                          -6
-                        )}
-                      </td>
+                  <tr key={order._id}>
 
-                      <td>
-                        {order.user?.name ||
-                          "Unknown"}
-                      </td>
+                    <td>
+                      #{order._id.slice(-6)}
+                    </td>
 
-                      <td>
-                        ₹
-                        {order.totalPrice}
-                      </td>
 
-                      <td>
+                    <td>
+                      {order.user?.name ||
+                        "Customer"}
+                    </td>
 
-                        <select
-                          value={
-                            order.status
-                          }
-                          onChange={(
-                            e
-                          ) =>
-                            updateOrderStatus(
-                              order._id,
-                              e.target.value
-                            )
-                          }
-                        >
 
-                          <option value="pending">
-                            Pending
-                          </option>
+                    <td>
+                      ₹{order.totalPrice}
+                    </td>
 
-                          <option value="processing">
-                            Processing
-                          </option>
 
-                          <option value="shipped">
-                            Shipped
-                          </option>
+                    <td>
 
-                          <option value="delivered">
-                            Delivered
-                          </option>
+                      <select
+                        value={
+                          order.status
+                        }
+                        onChange={(e) =>
+                          updateOrderStatus(
+                            order._id,
+                            e.target.value
+                          )
+                        }
+                      >
 
-                          <option value="cancelled">
-                            Cancelled
-                          </option>
+                        <option value="pending">
+                          Pending
+                        </option>
 
-                        </select>
+                        <option value="processing">
+                          Processing
+                        </option>
 
-                      </td>
+                        <option value="shipped">
+                          Shipped
+                        </option>
 
-                      <td>
-                        {new Date(
-                          order.createdAt
-                        ).toLocaleDateString()}
-                      </td>
+                        <option value="delivered">
+                          Delivered
+                        </option>
 
-                    </tr>
-                  )
-                )}
+                        <option value="cancelled">
+                          Cancelled
+                        </option>
 
-              </tbody>
+                      </select>
 
-            </table>
+                    </td>
 
-          </div>
-        )}
+
+                    <td>
+
+                      {new Date(
+                        order.createdAt
+                      ).toLocaleDateString()}
+
+                    </td>
+
+                  </tr>
+
+                ))
+
+              )}
+
+            </tbody>
+
+          </table>
+
+        </div>
 
       </section>
 
